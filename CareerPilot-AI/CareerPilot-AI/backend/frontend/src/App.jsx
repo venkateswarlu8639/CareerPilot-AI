@@ -2,6 +2,11 @@
 import { useState } from 'react'
 import './App.css'
 
+// Live Render backend URL
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  'https://careerpilot-ai-backend-p7tj.onrender.com'
+
 function App() {
   const [activePage, setActivePage] = useState('Dashboard')
   const [file, setFile] = useState(null)
@@ -29,7 +34,7 @@ function App() {
 
     try {
       const response = await fetch(
-        'http://127.0.0.1:8000/recommend-jobs',
+        `${API_BASE_URL}/recommend-jobs`,
         {
           method: 'POST',
           headers: {
@@ -70,7 +75,7 @@ function App() {
 
     try {
       const response = await fetch(
-        'http://127.0.0.1:8000/analyze-resume',
+        `${API_BASE_URL}/analyze-resume`,
         {
           method: 'POST',
           body: formData
