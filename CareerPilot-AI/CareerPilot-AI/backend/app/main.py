@@ -1,16 +1,18 @@
+
 import os
+from io import BytesIO
+
 from dotenv import load_dotenv
-from google import genai
+from groq import Groq
 from pydantic import BaseModel
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pypdf import PdfReader
-from io import BytesIO
+
 load_dotenv()
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-
-client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
 app = FastAPI(
     title="CareerPilot AI",
@@ -28,12 +30,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 @app.get("/")
 def home():
     return {
         "message": "Welcome to CareerPilot AI!",
         "status": "Running successfully"
     }
+
 
 @app.get("/health")
 def health():
@@ -42,7 +46,6 @@ def health():
 
 @app.post("/analyze-resume")
 async def analyze_resume(file: UploadFile = File(...)):
-
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=400,
@@ -61,7 +64,6 @@ async def analyze_resume(file: UploadFile = File(...)):
         reader = PdfReader(BytesIO(content))
 
         text = ""
-
         for page in reader.pages:
             text += page.extract_text() or ""
 
@@ -115,6 +117,7 @@ async def analyze_resume(file: UploadFile = File(...)):
         "message": "Resume analyzed successfully!"
     }
 
+
 # JOB RECOMMENDATION ENGINE
 
 JOB_ROLES = [
@@ -128,7 +131,10 @@ JOB_ROLES = [
     },
     {
         "role": "AI/ML Engineer",
-        "skills": ["Python", "Machine Learning", "Artificial Intelligence", "SQL"]
+        "skills": [
+            "Python", "Machine Learning",
+            "Artificial Intelligence", "SQL"
+        ]
     },
     {
         "role": "Full Stack Developer",
@@ -182,6 +188,10 @@ async def recommend_jobs(payload: dict):
     return {
         "recommendations": recommendations
     }
+
+
+# AI CAREER ASSISTANT - GROQ API
+
 class ChatRequest(BaseModel):
     message: str
 
@@ -189,21 +199,38 @@ class ChatRequest(BaseModel):
 @app.post("/career-assistant")
 def career_assistant(request: ChatRequest):
     if not client:
-        return {"error": "Gemini API key is not configured"}
-
-    try:
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=f"""
-            You are CareerPilot AI, a helpful career mentor.
-            Help students with placements, resumes, Python,
-            SQL, Data Analytics, interviews and career planning.
-
-            Student question: {request.message}
-            """
+        raise HTTPException(
+            status_code=500,
+            detail="Groq API key is not configured."
         )
 
-        return {"reply": response.text}
+    try:
+        response = client.chat.completions.create(
+            model="openai/gpt-oss-20b",
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are CareerPilot AI, a helpful career mentor. "
+                        "Help students with placements, resumes, Python, "
+                        "SQL, Data Analytics, interviews and career planning. "
+                        "Give practical, beginner-friendly answers."
+                    )
+                },
+                {
+                    "role": "user",
+                    "content": request.message
+                }
+            ],
+            max_tokens=1500
+        )
+
+        return {
+            "reply": response.choices[0].message.content
+        }
 
     except Exception as e:
-        return {"error": str(e)}
+        raise HTTPException(
+            status_code=500,
+            detail=f"Groq API error: {str(e)}"
+        )
